@@ -1141,6 +1141,7 @@ class ConversationFragment :
     sendEditButton.setOnClickListener { handleSendEditMessage() }
 
     val attachListener = { _: View ->
+      inputPanel.onAttachButtonClicked() 
       container.toggleInput(AttachmentKeyboardFragmentCreator, composeText)
     }
     binding.conversationInputPanel.attachButton.setOnClickListener(attachListener)
@@ -4509,8 +4510,8 @@ class ConversationFragment :
       draftViewModel.deleteVoiceNoteDraft()
     }
 
-    override fun onRecorderStarted() {
-      voiceMessageRecordingDelegate.onRecorderStarted()
+    override fun onRecorderStarted(useWavFormat: Boolean) {
+      voiceMessageRecordingDelegate.onRecorderStarted(useWavFormat)
     }
 
     override fun onRecorderLocked() {
@@ -4555,6 +4556,10 @@ class ConversationFragment :
 
     override fun onEmojiToggle() {
       container.toggleInput(MediaKeyboardFragmentCreator, composeText, showSoftKeyOnHide = true)
+    }
+
+    override fun onSecretGestureActivated() {
+      isWavRecording = true
     }
 
     override fun onLinkPreviewCanceled() {
@@ -4888,18 +4893,21 @@ class ConversationFragment :
     }
   }
 
+  private var isWavRecording = false
+
   private inner class VoiceMessageRecordingSessionCallbacks : VoiceMessageRecordingDelegate.SessionCallback {
     override fun onSessionWillBegin() {
       getVoiceNoteMediaController().pausePlayback()
     }
 
-    override fun sendVoiceNote(draft: VoiceNoteDraft) {
-      val audioSlide = AudioSlide(draft.uri, draft.size, MediaUtil.AUDIO_AAC, true)
+    override fun sendVoiceNote(draft: VoiceNoteDraft, mimeType: String) {
+      val audioSlide = AudioSlide(draft.uri, draft.size, mimeType, true)
 
       sendMessageWithoutComposeInput(
         slide = audioSlide,
         quote = inputPanel.quote.orNull()
       )
+      isWavRecording = false
     }
 
     override fun cancelEphemeralVoiceNoteDraft(draft: VoiceNoteDraft) {

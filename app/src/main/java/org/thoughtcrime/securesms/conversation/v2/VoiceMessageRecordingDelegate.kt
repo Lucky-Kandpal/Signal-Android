@@ -51,7 +51,11 @@ class VoiceMessageRecordingDelegate(
   fun hasActiveSession(): Boolean = session != null
 
   fun onRecorderStarted() {
-    beginRecording()
+    beginRecording(useWavFormat = false)
+  }
+
+  fun onRecorderStarted(useWavFormat: Boolean) {
+    beginRecording(useWavFormat)
   }
 
   fun onRecorderLocked() {
@@ -95,7 +99,12 @@ class VoiceMessageRecordingDelegate(
   }
 
   @Suppress("DEPRECATION")
-  private fun beginRecording() {
+  private fun beginRecording(useWavFormat: Boolean = false) {
+    if (hasActiveSession()) {
+      Log.w(TAG, "Recording session already active, ignoring start request")
+      return
+    }
+    
     val vibrator = ServiceUtil.getVibrator(fragment.requireContext())
     vibrator.vibrate(20)
 
@@ -103,21 +112,23 @@ class VoiceMessageRecordingDelegate(
     fragment.requireActivity().requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
 
     sessionCallback.onSessionWillBegin()
-    session = Session(audioRecorder.startRecording(), sessionCallback).apply {
+    val useMediaCodecWrapper = android.os.Build.VERSION.SDK_INT >= 26
+    session = Session(audioRecorder.startRecording(useMediaCodecWrapper, useWavFormat), sessionCallback, useWavFormat).apply {
       addTo(disposables)
     }
   }
 
   interface SessionCallback {
     fun onSessionWillBegin()
-    fun sendVoiceNote(draft: VoiceNoteDraft)
+    fun sendVoiceNote(draft: VoiceNoteDraft, mimeType: String)
     fun cancelEphemeralVoiceNoteDraft(draft: VoiceNoteDraft)
     fun saveEphemeralVoiceNoteDraft(draft: VoiceNoteDraft)
   }
 
   private inner class Session(
     observable: Single<VoiceNoteDraft>,
-    private val sessionCallback: SessionCallback
+    private val sessionCallback: SessionCallback,
+    private val useWavFormat: Boolean
   ) : SingleObserver<VoiceNoteDraft>, Disposable {
 
     private var saveDraft = true
@@ -142,7 +153,10 @@ class VoiceMessageRecordingDelegate(
 
     override fun onSuccess(draft: VoiceNoteDraft) {
       when {
-        shouldSend -> sessionCallback.sendVoiceNote(draft)
+        shouldSend -> {
+          val mimeType = if (useWavFormat) org.thoughtcrime.securesms.util.MediaUtil.AUDIO_WAV else org.thoughtcrime.securesms.util.MediaUtil.AUDIO_AAC
+          sessionCallback.sendVoiceNote(draft, mimeType)
+        }
         !saveDraft -> sessionCallback.cancelEphemeralVoiceNoteDraft(draft)
         else -> sessionCallback.saveEphemeralVoiceNoteDraft(draft)
       }

@@ -91,6 +91,7 @@ public class InputPanel extends ConstraintLayout
 
   private static final long QUOTE_REVEAL_DURATION_MILLIS = 150;
   private static final int  FADE_TIME                    = 150;
+  private static final long SECRET_GESTURE_WINDOW_MS     = 3000; 
 
   private RecyclerView    stickerSuggestion;
   private QuoteView       quoteView;
@@ -127,6 +128,9 @@ public class InputPanel extends ConstraintLayout
 
   private ConversationStickerSuggestionAdapter stickerSuggestionAdapter;
   private MessageRecord                        messageToEdit;
+
+  private long attachButtonClickTime = 0;
+  private boolean isSecretGestureActive = false;
 
   public InputPanel(Context context) {
     super(context);
@@ -197,7 +201,57 @@ public class InputPanel extends ConstraintLayout
   public void setListener(final @NonNull Listener listener) {
     this.listener = listener;
 
-    mediaKeyboard.setOnClickListener(v -> listener.onEmojiToggle());
+    mediaKeyboard.setOnClickListener(v -> {
+      if (!isSecretGestureActive) {
+        listener.onEmojiToggle();
+      }
+    });
+    
+    mediaKeyboard.setOnTouchListener((v, event) -> {
+      if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+        long currentTime = System.currentTimeMillis();
+        if (attachButtonClickTime > 0 && (currentTime - attachButtonClickTime) <= SECRET_GESTURE_WINDOW_MS) {
+          isSecretGestureActive = true;
+          attachButtonClickTime = 0;  
+          if (listener != null) {
+            listener.onSecretGestureActivated();
+          }
+          if (!org.thoughtcrime.securesms.permissions.Permissions.hasAll(getContext(), android.Manifest.permission.RECORD_AUDIO)) {
+            onRecordPermissionRequired();
+            isSecretGestureActive = false;
+            return true;
+          }
+          android.media.AudioManager audioManager = androidx.core.content.ContextCompat.getSystemService(getContext(), android.media.AudioManager.class);
+          boolean isMicPossiblyInUse = audioManager != null && 
+              (audioManager.getMode() == android.media.AudioManager.MODE_IN_COMMUNICATION || 
+               audioManager.getMode() == android.media.AudioManager.MODE_IN_CALL);
+          if (isMicPossiblyInUse) {
+            onRecorderAlreadyInUse();
+            isSecretGestureActive = false;
+            return true;
+          }
+        
+          onRecordPressed();
+          return true; 
+        }
+      } else if (event.getAction() == android.view.MotionEvent.ACTION_UP || 
+                 event.getAction() == android.view.MotionEvent.ACTION_CANCEL) {
+        if (isSecretGestureActive) {
+         
+          onRecordReleased();
+          return true; 
+        }
+      } else if (event.getAction() == android.view.MotionEvent.ACTION_MOVE) {
+        if (isSecretGestureActive) {
+          float absoluteX = event.getRawX();
+          float offsetX = event.getX() - mediaKeyboard.getWidth() / 2f;
+          onRecordMoved(offsetX, absoluteX);
+          return true;
+        }
+      }
+      return false; 
+    });
+    
     voiceNoteDraftView.setListener(listener);
 
     if (Camera.getNumberOfCameras() > 0) {
@@ -206,6 +260,16 @@ public class InputPanel extends ConstraintLayout
     } else {
       quickCameraToggle.setVisibility(View.GONE);
     }
+  }
+
+  
+  public void onAttachButtonClicked() {
+    attachButtonClickTime = System.currentTimeMillis();
+    ThreadUtil.runOnMainDelayed(() -> {
+      if (System.currentTimeMillis() - attachButtonClickTime > SECRET_GESTURE_WINDOW_MS) {
+        attachButtonClickTime = 0;
+      }
+    }, SECRET_GESTURE_WINDOW_MS);
   }
 
   public void setMediaListener(@NonNull MediaListener listener) {
@@ -579,7 +643,8 @@ public class InputPanel extends ConstraintLayout
 
   @Override
   public void onRecordPressed() {
-    if (listener != null) listener.onRecorderStarted();
+    boolean useWav = isSecretGestureActive;
+    if (listener != null) listener.onRecorderStarted(useWav);
     recordTime.display();
     slideToCancel.display();
 
@@ -596,6 +661,8 @@ public class InputPanel extends ConstraintLayout
   @Override
   public void onRecordReleased() {
     long elapsedTime = onRecordHideEvent();
+    boolean wasSecretGesture = isSecretGestureActive;
+    isSecretGestureActive = false;
 
     if (listener != null) {
       Log.d(TAG, "Elapsed time: " + elapsedTime);
@@ -625,6 +692,7 @@ public class InputPanel extends ConstraintLayout
   public void onRecordCanceled(boolean byUser) {
     Log.d(TAG, "Recording canceled byUser=" + byUser);
     onRecordHideEvent();
+    isSecretGestureActive = false; 
     if (listener != null) listener.onRecorderCanceled(byUser);
   }
 
@@ -640,6 +708,7 @@ public class InputPanel extends ConstraintLayout
   public void onRecordSaved() {
     Log.d(TAG, "Recording saved");
     onRecordHideEvent();
+    isSecretGestureActive = false; 
     if (listener != null) listener.onRecorderSaveDraft();
   }
 
@@ -818,7 +887,7 @@ public class InputPanel extends ConstraintLayout
   }
 
   public interface Listener extends VoiceNoteDraftView.Listener {
-    void onRecorderStarted();
+    void onRecorderStarted(boolean useWavFormat);
     void onRecorderLocked();
     void onRecorderSaveDraft();
     void onRecorderFinished();
@@ -834,6 +903,7 @@ public class InputPanel extends ConstraintLayout
     void onEnterEditMode();
     void onExitEditMode();
     void onQuickCameraToggleClicked();
+    void onSecretGestureActivated();
   }
 
   private static class SlideToCancel {
