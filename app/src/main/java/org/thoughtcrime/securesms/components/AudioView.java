@@ -231,8 +231,14 @@ public final class AudioView extends FrameLayout {
                                            duration.setVisibility(VISIBLE);
                                          }
                                          waveFormView.setWaveData(data.getWaveForm());
+                                         Log.d("testinglogss", "Waveform data set successfully. Duration: " + durationMillis + "ms");
                                        },
-                                       t -> waveFormView.setWaveMode(false)
+                                       t -> {
+                                         Log.w(TAG, "Failed to generate waveform for: " + audio.getUri(), t);
+                                         Log.d("testinglogss", "Waveform generation failed: " + t.getMessage());
+                                         t.printStackTrace();
+                                         waveFormView.setWaveMode(false);
+                                       }
                                    );
       }
     }

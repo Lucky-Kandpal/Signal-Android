@@ -108,8 +108,10 @@ object AudioWaveForms {
       SignalDatabase.attachments.writeAudioHash(attachmentId, AudioWaveFormData())
 
       Log.i(TAG, "Starting wave form generation ($cacheKey)")
+      Log.d("testinglogss", "AudioWaveForms.generateWaveForm: Starting for URI: $uri, cacheKey: $cacheKey")
       val fileInfo: AudioFileInfo = AudioWaveFormGenerator.generateWaveForm(context, uri)
       Log.i(TAG, "Audio wave form generation time ${System.currentTimeMillis() - startTime} ms ($cacheKey)")
+      Log.d("testinglogss", "AudioWaveForms.generateWaveForm: SUCCESS - Duration: ${fileInfo.getDuration(java.util.concurrent.TimeUnit.MILLISECONDS)}ms")
 
       SignalDatabase.attachments.writeAudioHash(attachmentId, fileInfo.toDatabaseProtobuf())
       cache.put(cacheKey, fileInfo)
@@ -117,6 +119,9 @@ object AudioWaveForms {
       return Success(fileInfo)
     } catch (e: Throwable) {
       Log.w(TAG, "Failed to create audio wave form for $cacheKey", e)
+      Log.d("testinglogss", "AudioWaveForms.generateWaveForm: FAILED for URI: $uri, cacheKey: $cacheKey")
+      Log.d("testinglogss", "AudioWaveForms.generateWaveForm: Exception type: ${e.javaClass.simpleName}, message: ${e.message}")
+      e.printStackTrace()
       return Failure
     }
   }
@@ -128,14 +133,19 @@ object AudioWaveForms {
       val startTime = System.currentTimeMillis()
 
       Log.i(TAG, "Starting wave form generation ($cacheKey)")
+      Log.d("testinglogss", "AudioWaveForms.generateWaveForm (on-the-fly): Starting for URI: $uri, cacheKey: $cacheKey")
       val fileInfo: AudioFileInfo = AudioWaveFormGenerator.generateWaveForm(context, uri)
       Log.i(TAG, "Audio wave form generation time ${System.currentTimeMillis() - startTime} ms ($cacheKey)")
+      Log.d("testinglogss", "AudioWaveForms.generateWaveForm (on-the-fly): SUCCESS - Duration: ${fileInfo.getDuration(java.util.concurrent.TimeUnit.MILLISECONDS)}ms")
 
       cache.put(cacheKey, fileInfo)
 
       return Success(fileInfo)
     } catch (e: Throwable) {
       Log.w(TAG, "Failed to create audio wave form for $cacheKey", e)
+      Log.d("testinglogss", "AudioWaveForms.generateWaveForm (on-the-fly): FAILED for URI: $uri, cacheKey: $cacheKey")
+      Log.d("testinglogss", "AudioWaveForms.generateWaveForm (on-the-fly): Exception type: ${e.javaClass.simpleName}, message: ${e.message}")
+      e.printStackTrace()
       return Failure
     }
   }

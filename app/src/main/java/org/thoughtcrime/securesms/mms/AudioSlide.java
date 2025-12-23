@@ -40,9 +40,14 @@ public class AudioSlide extends Slide {
 
   public static @NonNull AudioSlide createFromVoiceNoteDraft(@NonNull DraftTable.Draft draft, boolean isFinal) {
     VoiceNoteDraft voiceNoteDraft = VoiceNoteDraft.fromDraft(draft);
+    
+    String mimeType = org.thoughtcrime.securesms.providers.BlobProvider.getMimeType(voiceNoteDraft.getUri());
+    if (mimeType == null) {
+      mimeType = MediaUtil.AUDIO_AAC;
+    }
 
     return new AudioSlide(new UriAttachment(voiceNoteDraft.getUri(),
-                                            MediaUtil.AUDIO_AAC,
+                                            mimeType,
                                             isFinal ? AttachmentTable.TRANSFER_PROGRESS_DONE : AttachmentTable.TRANSFER_PROGRESS_STARTED,
                                             voiceNoteDraft.getSize(),
                                             0,

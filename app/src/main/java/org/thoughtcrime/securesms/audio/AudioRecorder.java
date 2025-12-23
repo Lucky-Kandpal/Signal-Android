@@ -31,7 +31,7 @@ public class AudioRecorder {
 
   private static final ExecutorService executor = SignalExecutors.newCachedSingleThreadExecutor("signal-AudioRecorder", ThreadUtil.PRIORITY_UI_BLOCKING_THREAD);
 
-  private final Context                   context;
+  private final Context      context;
   private final AudioRecordingHandler     uiHandler;
   private final AudioRecorderFocusManager audioFocusManager;
 
@@ -39,6 +39,7 @@ public class AudioRecorder {
   private Future<Uri>      recordingUriFuture;
   private volatile Uri     recordingUri;
   private SingleSubject<VoiceNoteDraft> recordingSubject;
+  private boolean isWavRecording;
 
   public AudioRecorder(@NonNull Context context, @Nullable AudioRecordingHandler uiHandler) {
     this.context   = context;
@@ -102,8 +103,10 @@ public class AudioRecorder {
 
         if (useWavFormat) {
           recorder = new WavRecorder();
+          this.isWavRecording = true;
         } else {
           recorder = useMediaRecorderWrapper ? new MediaRecorderWrapper() : new AudioCodec();
+          this.isWavRecording = false;
         }
         int focusResult = audioFocusManager.requestAudioFocus();
         if (focusResult != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
@@ -162,6 +165,12 @@ public class AudioRecorder {
       try {
         Uri uri = recordingUriFuture.get();
         long size = MediaUtil.getMediaSize(context, uri);
+        
+       
+        if (isWavRecording) {
+          Log.d(TAG, "WAV recording completed. File size: " + size + " bytes. Header will be fixed when saving or handled by waveform generator.");
+        }
+        
         recordingSubject.onSuccess(new VoiceNoteDraft(uri, size));
       } catch (IOException | ExecutionException | InterruptedException ioe) {
         Log.w(TAG, ioe);
